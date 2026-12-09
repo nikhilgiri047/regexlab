@@ -5,6 +5,7 @@ import { buildNFA } from '../src/regex/automaton.js';
 import { findAll } from '../src/regex/engine.js';
 import { explain } from '../src/regex/explain.js';
 import { analyze, prove } from '../src/regex/redos.js';
+import { buildDFA, minimizeDFA, equivalentPatterns } from '../src/regex/dfa.js';
 
 test('parser: basic literal', () => {
   const ast = parse('abc');
@@ -89,4 +90,30 @@ test('redos suggestion toPattern roundtrips-ish', () => {
   const r = analyze('(a+)+b');
   // suggestion should be simpler
   assert.ok(r.suggestion === null || typeof r.suggestion === 'string');
+});
+
+test('dfa builds and minimizes', () => {
+  const nfa = buildNFA('a+');
+  const dfa = minimizeDFA(buildDFA(nfa));
+  assert.ok(!dfa.error);
+  assert.ok(dfa.states.length >= 1);
+});
+
+test('equivalence: a+ vs aa*', () => {
+  const a = buildNFA('a+');
+  const b = buildNFA('aa*');
+  const r = equivalentPatterns(a, b);
+  assert.equal(r.equivalent, true);
+});
+
+test('equivalence: a+ vs a*', () => {
+  const a = buildNFA('a+');
+  const b = buildNFA('a*');
+  const r = equivalentPatterns(a, b);
+  assert.equal(r.equivalent, false);
+});
+
+test('equivalence: invalid pattern', () => {
+  const a = buildNFA('a(');
+  assert.ok(a.error);
 });

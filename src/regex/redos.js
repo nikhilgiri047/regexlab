@@ -4,7 +4,7 @@ import { parse, walk } from './parser.js';
 const MAX_PROOF_LEN = 30;
 const TIME_BUDGET_MS = 2000;
 
-export function analyze(pattern) {
+export function analyze(pattern, mode = 'js') {
   let ast;
   try { ast = parse(pattern); } catch (e) { return { error: e.message, risk: 0, complexity: 'unknown', findings: [], attack: null, suggestion: null }; }
   const findings = [];
@@ -53,7 +53,7 @@ export function analyze(pattern) {
   if (findings.length === 0) {
     risk = 0; complexity = 'linear';
   }
-  return { risk, complexity, findings: findings.map(f => ({ kind: f.kind, detail: f.detail })), attack, suggestion, error: null };
+  return { risk, complexity, findings: findings.map(f => ({ kind: f.kind, detail: f.detail })), attack, suggestion, mode, error: null };
 }
 
 function charSetOf(node) {
@@ -215,12 +215,12 @@ function classStr(node) {
   return node.neg ? `[^${inner}]` : `[${inner}]`;
 }
 
-export function prove(pattern, suggestion) {
+export function prove(pattern, suggestion, mode = 'js') {
   // empirical: time regex on increasing attack strings
   const attack = buildAttack(pattern, null, [1]);
   const re = safeRegExp(pattern);
   const results = [];
-  if (!re) return { error: 'invalid pattern', results };
+  if (!re) return { error: 'invalid pattern', results, mode };
   let total = 0;
   for (let len = 1; len <= MAX_PROOF_LEN; len++) {
     const input = 'a'.repeat(len) + '!' ; // generic; better to use attack base
@@ -253,7 +253,7 @@ export function prove(pattern, suggestion) {
       }
     }
   }
-  return { results, suggestionResults, attack };
+  return { results, suggestionResults, attack, mode };
 }
 
 function safeRegExp(p) {

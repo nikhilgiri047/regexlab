@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildNFA } from './regex/automaton.js';
+import { buildDFA, minimizeDFA, equivalentPatterns } from './regex/dfa.js';
 import { findAll, tryCompile } from './regex/engine.js';
 import { explain } from './regex/explain.js';
 import { analyze, prove } from './regex/redos.js';
@@ -76,13 +77,28 @@ export function createServer() {
         const b = await readBody(req);
         return send(res, 200, buildNFA(b.pattern || ''));
       }
+      if (url === '/api/dfa' && req.method === 'POST') {
+        const b = await readBody(req);
+        const nfa = buildNFA(b.pattern || '');
+        if (nfa.error) return send(res, 200, { error: nfa.error });
+        const dfa = minimizeDFA(buildDFA(nfa));
+        return send(res, 200, { alphabet: dfa.alphabet, states: dfa.states.length, accept: dfa.accept, transitions: dfa.transitions, start: dfa.start, minimized: true });
+      }
+      if (url === '/api/equivalent' && req.method === 'POST') {
+        const b = await readBody(req);
+        const nfaA = buildNFA(b.patternA || '');
+        const nfaB = buildNFA(b.patternB || '');
+        if (nfaA.error) return send(res, 200, { error: 'A: ' + nfaA.error });
+        if (nfaB.error) return send(res, 200, { error: 'B: ' + nfaB.error });
+        return send(res, 200, equivalentPatterns(nfaA, nfaB));
+      }
       if (url === '/api/redos' && req.method === 'POST') {
         const b = await readBody(req);
-        return send(res, 200, analyze(b.pattern || ''));
+        return send(res, 200, analyze(b.pattern || '', b.mode || 'js'));
       }
       if (url === '/api/prove' && req.method === 'POST') {
         const b = await readBody(req);
-        return send(res, 200, prove(b.pattern || '', b.suggestion || null));
+        return send(res, 200, prove(b.pattern || '', b.suggestion || null, b.mode || 'js'));
       }
       // static
       return serveStatic(req, res);

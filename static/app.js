@@ -26,8 +26,10 @@ $$('.tab').forEach(t => t.addEventListener('click', () => {
   $$('.panel').forEach(p => p.classList.remove('active'));
   $('#panel-' + t.dataset.tab).classList.add('active');
   if (t.dataset.tab === 'automaton') renderAutomaton();
+  if (t.dataset.tab === 'dfa') renderDFA();
   if (t.dataset.tab === 'redos') renderRedos();
   if (t.dataset.tab === 'explain') renderExplain();
+  if (t.dataset.tab === 'equivalence') renderEqDefaults();
 }));
 
 // ---------- pattern inputs ----------
@@ -278,7 +280,7 @@ function maxLevelSize(byLevel) {
 async function renderRedos() {
   const p = getPattern();
   try {
-    const r = await api('/api/redos', { pattern: p });
+    const r = await api('/api/redos', { pattern: p, mode: $('#engineMode').value });
     const score = r.risk || 0;
     $('#riskScore').textContent = score;
     const circ = $('#gaugeFg');
@@ -299,13 +301,15 @@ async function renderRedos() {
   } catch (e) {}
 }
 
+$('#engineMode').addEventListener('change', () => renderRedos());
 $('#runProof').addEventListener('click', async () => {
   const p = getPattern();
   const sug = $('#suggestion').textContent;
   const suggestion = (sug && sug !== '(no safe rewrite suggested)') ? sug : null;
+  const mode = $('#engineMode').value;
   $('#proofStatus').textContent = 'running...';
   try {
-    const r = await api('/api/prove', { pattern: p, suggestion });
+    const r = await api('/api/prove', { pattern: p, suggestion, mode });
     if (r.error) { $('#proofStatus').textContent = r.error; return; }
     drawProof('#proofCanvasOrig', r.results, '#f87171');
     if (r.suggestionResults) drawProof('#proofCanvasSug', r.suggestionResults, '#34d399');
@@ -420,6 +424,118 @@ $('#runTests').addEventListener('click', async () => {
 function escapeAttr(s) {
   return String(s).replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
+
+// ---------- dfa ----------
+async function renderDFA() {
+  const svg = $('#dfaSvg');
+  const meta = $('#dfaMeta');
+  try {
+    const d = await api('/api/dfa', { pattern: getPattern() });
+    if (d.error) { meta.textContent = 'Error: ' + d.error; svg.innerHTML = ''; return; }
+    meta.textContent = `${d.states} states (minimised), alphabet: ${d.alphabet.join(', ')}`;
+    // convert to nfa-like for drawing
+    const nfaLike = { states: Array.from({ length: d.states }, (_, i) => 'd' + i), transitions: [], start: 'd' + d.start, accept: new Set(d.accept.map(x => 'd' + x)) };
+    // transitions
+    for (const t of d.transitions) {
+      for (const [sym, to] of Object.entries(t.map)) {
+        nfaLike.transitions.push({ from: 'd' + t.from, to: 'd' + to, label: sym });
+      }
+    }
+    // adapt drawNFA to accept string states
+    drawDFA(svg, { states: nfaLike.states, transitions: nfaLike.transitions, start: nfaLike.start, accept: nfaLike.accept });
+  } catch (e) { meta.textContent = 'error'; }
+}
+
+function drawDFA(svg, dfa) {
+  svg.innerHTML = '';
+  const ns = 'http://www.w3.org/2000/svg';
+  const defs = document.createElementNS(ns, 'defs');
+  const marker = document.createElementNS(ns, 'marker');
+  marker.setAttribute('id', 'arrow2');
+  marker.setAttribute('viewBox', '0 0 10 10');
+  marker.setAttribute('refX', '9'); marker.setAttribute('refY', '5');
+  marker.setAttribute('markerWidth', '6'); marker.setAttribute('markerHeight', '6');
+  marker.setAttribute('orient', 'auto-start-reverse');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z');
+  path.setAttribute('fill', 'var(--text-dim)');
+  marker.appendChild(path); defs.appendChild(marker); svg.appendChild(defs);
+  const states = dfa.states;
+  if (!states.length) return;
+  // layout by index grid
+  const cols = Math.ceil(Math.sqrt(states.length));
+  const rows = Math.ceil(states.length / cols);
+  const pos = new Map();
+  const W = Math.max(600, cols * 120);
+  const H = Math.max(300, rows * 100);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  states.forEach((s, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    pos.set(s, { x: 60 + col * 120, y: 60 + row * 100 });
+  });
+  // transitions (combine parallel labels)
+  const grouped = new Map();
+  for (const t of dfa.transitions) {
+    const key = t.from + '->' + t.to;
+    if (!grouped.has(key)) grouped.set(key, { from: t.from, to: t.to, labels: [] });
+    grouped.get(key).labels.push(t.label);
+  }
+  for (const g of grouped.values()) {
+    const a = pos.get(g.from), b = pos.get(g.to);
+    if (!a || !b) continue;
+    const line = document.createElementNS(ns, 'path');
+    let dstr;
+    if (g.from === g.to) dstr = `M ${a.x} ${a.y - 18} A 18 18 0 1 1 ${a.x + 0.1} ${a.y - 18}`;
+    else dstr = `M ${a.x + 18} ${a.y} C ${a.x + 50} ${a.y}, ${b.x - 50} ${b.y}, ${b.x - 18} ${b.y}`;
+    line.setAttribute('d', dstr);
+    line.setAttribute('class', 'trans-line');
+    svg.appendChild(line);
+    const txt = document.createElementNS(ns, 'text');
+    txt.setAttribute('x', (a.x + b.x) / 2);
+    txt.setAttribute('y', (a.y + b.y) / 2 - 8);
+    txt.setAttribute('class', 'trans-label');
+    txt.textContent = g.labels.join(',');
+    svg.appendChild(txt);
+  }
+  for (const s of states) {
+    const p = pos.get(s);
+    const g = document.createElementNS(ns, 'g');
+    const circle = document.createElementNS(ns, 'circle');
+    circle.setAttribute('cx', p.x); circle.setAttribute('cy', p.y); circle.setAttribute('r', 18);
+    circle.setAttribute('class', 'state-circle' + (dfa.accept.has(s) ? ' state-accept' : ''));
+    g.appendChild(circle);
+    const txt = document.createElementNS(ns, 'text');
+    txt.setAttribute('x', p.x); txt.setAttribute('y', p.y);
+    txt.setAttribute('class', 'state-text');
+    txt.textContent = s.replace('d','');
+    g.appendChild(txt);
+    svg.appendChild(g);
+  }
+  const sp = pos.get(dfa.start);
+  if (sp) {
+    const arrow = document.createElementNS(ns, 'text');
+    arrow.setAttribute('x', sp.x - 32); arrow.setAttribute('y', sp.y + 4);
+    arrow.setAttribute('fill', 'var(--accent)'); arrow.setAttribute('font-size', '16');
+    arrow.textContent = '→';
+    svg.appendChild(arrow);
+  }
+}
+
+// ---------- equivalence ----------
+function renderEqDefaults() {
+  $('#eqA').value = $('#eqA').value || getPattern();
+}
+$('#runEq').addEventListener('click', async () => {
+  const a = $('#eqA').value, b = $('#eqB').value;
+  const res = $('#eqResult');
+  res.textContent = 'checking...';
+  try {
+    const r = await api('/api/equivalent', { patternA: a, patternB: b });
+    if (r.error) { res.textContent = 'Error: ' + r.error; return; }
+    res.textContent = r.equivalent ? `Equivalent ✓ (${r.states} states)` : `Not equivalent: ${r.reason}`;
+    res.style.color = r.equivalent ? 'var(--good)' : 'var(--bad)';
+  } catch (e) { res.textContent = 'error'; }
+});
 
 // initial
 refreshAll();

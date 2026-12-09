@@ -29,6 +29,8 @@
     <button class="tab" data-tab="redos" role="tab">ReDoS</button>
     <button class="tab" data-tab="explain" role="tab">Explain</button>
     <button class="tab" data-tab="tests" role="tab">Tests</button>
+    <button class="tab" data-tab="dfa" role="tab">DFA</button>
+    <button class="tab" data-tab="equivalence" role="tab">Equivalence</button>
   </nav>
   <button id="themeToggle" class="icon-btn" aria-label="Toggle theme">
     <span class="icon-sun">☀</span><span class="icon-moon">☾</span>
@@ -110,6 +112,14 @@
           </div>
           <div class="risk-info">
             <div class="risk-complexity">Complexity: <strong id="complexity">linear</strong></div>
+        <div class="field"><label>Engine mode</label>
+          <select id="engineMode" class="flags-input" style="width:auto;">
+            <option value="js">JavaScript (V8)</option>
+            <option value="python">Python re</option>
+            <option value="pcre">PCRE</option>
+            <option value="java">Java</option>
+          </select>
+        </div>
             <ul id="findings" class="findings"></ul>
           </div>
         </div>
@@ -167,6 +177,30 @@
         </div>
       </div>
       <div id="testsList" class="tests-list"></div>
+    </div>
+  </section>
+
+  <!-- DFA TAB -->
+  <section class="panel" id="panel-dfa">
+    <div class="card">
+      <div class="card-head"><h3>Minimised DFA (subset construction)</h3></div>
+      <div id="dfaMeta" class="muted small"></div>
+      <div class="automaton-wrap">
+        <svg id="dfaSvg" class="automaton-svg" viewBox="0 0 800 400"></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- EQUIVALENCE TAB -->
+  <section class="panel" id="panel-equivalence">
+    <div class="card">
+      <div class="card-head"><h3>Pattern equivalence</h3></div>
+      <div class="split">
+        <div class="field"><label>Pattern A</label><input id="eqA" class="pattern-input" style="width:100%;border:1px solid var(--border);padding:8px;border-radius:8px;" placeholder="a+" /></div>
+        <div class="field"><label>Pattern B</label><input id="eqB" class="pattern-input" style="width:100%;border:1px solid var(--border);padding:8px;border-radius:8px;" placeholder="aa*" /></div>
+      </div>
+      <div style="margin-top:10px;"><button id="runEq" class="btn primary small">check equivalence</button></div>
+      <div id="eqResult" class="explain-text" style="margin-top:12px;"></div>
     </div>
   </section>
 </main>
