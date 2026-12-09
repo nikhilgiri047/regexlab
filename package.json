@@ -1,0 +1,20 @@
+{
+  "name": "regexlab",
+  "version": "1.0.0",
+  "description": "RegexLab — an offline regular-expression workbench: live matching, capture groups, NFA automaton visualisation, plain-English explanation, and a ReDoS prover that generates worst-case inputs and proves safe rewrites.",
+  "type": "module",
+  "main": "src/server.js",
+  "bin": {
+    "regexlab": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js serve --port 8080",
+    "serve": "node src/cli.js serve",
+    "test": "node --test tests/*.test.js",
+    "lint": "node --check src/server.js && node --check src/cli.js && node --check src/regex/engine.js && node --check src/regex/parser.js && node --check src/regex/automaton.js && node --check src/regex/redos.js && node --check src/regex/explain.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

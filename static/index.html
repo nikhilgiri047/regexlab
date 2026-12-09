@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RegexLab — offline regex workbench</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<div class="bg-orb orb-a"></div>
+<div class="bg-orb orb-b"></div>
+<div class="bg-grid"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs>
+      <circle cx="16" cy="16" r="14" fill="none" stroke="url(#g)" stroke-width="2"/>
+      <path d="M10 16 L14 20 L22 12" fill="none" stroke="url(#g)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="brand-text">
+      <span class="brand-name">RegexLab</span>
+      <span class="brand-sub">offline regex workbench</span>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="match" role="tab">Match</button>
+    <button class="tab" data-tab="automaton" role="tab">Automaton</button>
+    <button class="tab" data-tab="redos" role="tab">ReDoS</button>
+    <button class="tab" data-tab="explain" role="tab">Explain</button>
+    <button class="tab" data-tab="tests" role="tab">Tests</button>
+  </nav>
+  <button id="themeToggle" class="icon-btn" aria-label="Toggle theme">
+    <span class="icon-sun">☀</span><span class="icon-moon">☾</span>
+  </button>
+</header>
+
+<main class="main">
+  <!-- Pattern bar (always visible) -->
+  <section class="pattern-bar">
+    <div class="pattern-row">
+      <span class="pattern-slash">/</span>
+      <input id="pattern" class="pattern-input" type="text" spellcheck="false" autocomplete="off" placeholder="a(b|c)+d" />
+      <span class="pattern-slash">/</span>
+      <input id="flags" class="flags-input" type="text" spellcheck="false" autocomplete="off" value="g" placeholder="gimsu" />
+    </div>
+    <div class="pattern-meta">
+      <span id="parseStatus" class="pill">ready</span>
+      <span id="groupCount" class="pill muted">groups: 0</span>
+      <span id="matchCount" class="pill muted">matches: 0</span>
+    </div>
+  </section>
+
+  <!-- MATCH TAB -->
+  <section class="panel active" id="panel-match">
+    <div class="split">
+      <div class="card">
+        <div class="card-head">
+          <h3>Test string</h3>
+          <div class="card-actions">
+            <button id="addCase" class="btn small">+ case</button>
+          </div>
+        </div>
+        <textarea id="testText" class="textarea" spellcheck="false" placeholder="Type text to match against..."></textarea>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Highlighted</h3>
+        </div>
+        <div id="highlighted" class="highlighted"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Matches</h3></div>
+      <div id="matchesList" class="matches-list"></div>
+    </div>
+  </section>
+
+  <!-- AUTOMATON TAB -->
+  <section class="panel" id="panel-automaton">
+    <div class="card">
+      <div class="card-head">
+        <h3>NFA (Thompson construction)</h3>
+        <div class="card-actions">
+          <button id="fitGraph" class="btn small">fit</button>
+        </div>
+      </div>
+      <div id="automatonWrap" class="automaton-wrap">
+        <svg id="automatonSvg" class="automaton-svg" viewBox="0 0 800 400"></svg>
+      </div>
+      <div id="automatonMeta" class="muted small"></div>
+    </div>
+  </section>
+
+  <!-- REDOS TAB -->
+  <section class="panel" id="panel-redos">
+    <div class="split">
+      <div class="card">
+        <div class="card-head"><h3>Risk analysis</h3></div>
+        <div class="risk-row">
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 120 120" class="gauge">
+              <circle cx="60" cy="60" r="52" class="gauge-bg"/>
+              <circle cx="60" cy="60" r="52" class="gauge-fg" id="gaugeFg"/>
+            </svg>
+            <div class="gauge-label">
+              <span id="riskScore" class="gauge-score">0</span>
+              <span class="gauge-sub">risk</span>
+            </div>
+          </div>
+          <div class="risk-info">
+            <div class="risk-complexity">Complexity: <strong id="complexity">linear</strong></div>
+            <ul id="findings" class="findings"></ul>
+          </div>
+        </div>
+        <div class="field">
+          <label>Attack string</label>
+          <code id="attackStr" class="code-block"></code>
+        </div>
+        <div class="field">
+          <label>Suggested safe rewrite</label>
+          <code id="suggestion" class="code-block"></code>
+          <button id="applySuggestion" class="btn small">apply</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Empirical proof</h3>
+          <div class="card-actions">
+            <button id="runProof" class="btn primary small">run proof</button>
+          </div>
+        </div>
+        <div id="proofStatus" class="muted small"></div>
+        <div class="proof-grid">
+          <div>
+            <div class="small muted">Original</div>
+            <canvas id="proofCanvasOrig" width="320" height="160"></canvas>
+          </div>
+          <div>
+            <div class="small muted">Suggested</div>
+            <canvas id="proofCanvasSug" width="320" height="160"></canvas>
+          </div>
+        </div>
+        <table class="table" id="proofTable">
+          <thead><tr><th>len</th><th>orig ms</th><th>sug ms</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPLAIN TAB -->
+  <section class="panel" id="panel-explain">
+    <div class="card">
+      <div class="card-head"><h3>Plain-English explanation</h3></div>
+      <div id="explainText" class="explain-text"></div>
+    </div>
+  </section>
+
+  <!-- TESTS TAB -->
+  <section class="panel" id="panel-tests">
+    <div class="card">
+      <div class="card-head">
+        <h3>Test cases</h3>
+        <div class="card-actions">
+          <button id="runTests" class="btn primary small">run all</button>
+          <button id="addTest" class="btn small">+ test</button>
+        </div>
+      </div>
+      <div id="testsList" class="tests-list"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>RegexLab · offline · zero network · <kbd>/</kbd> focus pattern · <kbd>Esc</kbd> clear</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
